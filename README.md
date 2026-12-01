@@ -5,11 +5,11 @@ per-validator daily counters in SQLite, and serves a monthly report as JSON and 
 
 ## Run
 
-Needs Node 22.5 or newer.
+Runs on Bun 1.4.4 or newer.
 
 ```sh
-npm install
-npm start
+bun install
+bun run start
 ```
 
 Open `http://localhost:3070`. The dashboard and the API are open to anyone who can reach the port.
@@ -20,7 +20,7 @@ a while; later syncs only fetch new blocks.
 |---|---|---|
 | `RPC_URL` | `https://demosnode.discus.sh` | Node to read blocks and `/info` from |
 | `SYNC_INTERVAL_HOURS` | `1` | How often to fetch new blocks; a failed sync is retried after 5 minutes |
-| `PORT` | `3070` | HTTP port |
+| `PORT` | `3070` | HTTP port; `--port` on the command line overrides it |
 | `DB_PATH` | `audit.db` | SQLite file; one file audits one chain |
 
 ## What is counted
@@ -76,7 +76,7 @@ The committee draw in `src/draw.js` is a copy of the node's (`getShard.ts`, `poo
 ## Test
 
 ```sh
-npm test
+bun test
 ```
 
 The draw is checked against twelve real testnet blocks. `test/blocks.fixture.json` holds fifteen;

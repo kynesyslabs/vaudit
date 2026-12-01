@@ -1,13 +1,18 @@
 import http from "node:http"
 import { readFileSync } from "node:fs"
+import { parseArgs } from "node:util"
 import { GRACE_DAYS, flagInactive, getMeta, openDb, sync } from "./indexer.js"
 
 const RPC_URL = process.env.RPC_URL ?? "https://demosnode.discus.sh"
-const PORT = Number(process.env.PORT ?? 3070)
+const PORT = Number(parseArgs({ options: { port: { type: "string" } } }).values.port ?? process.env.PORT ?? 3070)
 const DB_PATH = process.env.DB_PATH ?? "audit.db"
 const SYNC_INTERVAL_HOURS = Number(process.env.SYNC_INTERVAL_HOURS ?? 1)
 const RETRY_MINUTES = 5
 
+if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
+    console.error("The port must be a whole number from 1 to 65535.")
+    process.exit(1)
+}
 if (!(SYNC_INTERVAL_HOURS > 0)) {
     console.error("SYNC_INTERVAL_HOURS must be a positive number.")
     process.exit(1)

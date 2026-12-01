@@ -3,10 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.5" },
+  "engines": { "bun": ">=1.4.4" },
   "scripts": {
-    "start": "node src/server.js",
-    "test": "node --test"
+    "start": "bun src/server.js",
+    "test": "bun test"
   },
   "dependencies": {
     "alea": "1.0.1"
