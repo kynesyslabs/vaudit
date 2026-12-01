@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEMOS Validator Uptime</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #000; --card: #000; --text: #e2e2e2; --muted: #8f8f8f; --line: #262626; --accent: #9a9a9a;
+  --c0: #1a1a1a; --good: #36b368; --warn: #2c6b45; --serious: #b8791f; --serious-mk: #f0a63c;
+  --crit: #7a2f2b; --crit-mk: #f08377; --none: #3a3a3a; --tint-serious: #3a2c17; --tint-crit: #3a211f;
+  --display: "Space Grotesk", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+:root[data-theme=light] {
+  color-scheme: light;
+  --bg: #fff; --card: #fff; --text: #111; --muted: #666; --line: #e3e3e3; --accent: #777;
+  --c0: #efefef; --good: #2a9d55; --warn: #a8dfb4; --serious: #f6c177; --serious-mk: #d98014;
+  --crit: #f0a59c; --crit-mk: #c8392f; --none: #c4c4c4; --tint-serious: #fdebd0; --tint-crit: #fbdcd8;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+header { background: var(--card); border-bottom: 1px solid var(--line); }
+.bar { max-width: 1240px; margin: 0 auto; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 32px; }
+.brand { display: inline-flex; align-items: center; gap: 8px; color: var(--text); font: 600 15px var(--display); text-decoration: none; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0 0 0 auto; }
+.meta dd { margin: 0; font-size: 13px; }
+.cap, .meta dt, th { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+
+main { max-width: 1240px; margin: 0 auto; padding: 32px 24px 56px; }
+h1 { font: 600 34px/1.1 var(--display); margin: 2px 0 6px; overflow-wrap: anywhere; }
+h2 { font: 600 17px var(--display); margin: 0; }
+.month { font: 600 26px/1.1 var(--display); margin: 28px 0 6px; }
+.muted, .note { color: var(--muted); }
+.note { font-size: 12.5px; margin: 4px 0 0; }
+.when { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; color: var(--muted); margin-bottom: 20px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 1px 10px; border-radius: 99px; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--card)); color: var(--text); font-size: 12.5px; }
+.pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 22px 24px; margin-bottom: 18px; min-width: 0; }
+.banner { border-left: 3px solid var(--accent); }
+.cardhead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; margin-bottom: 14px; }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+.tabs button { padding: 7px 14px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); cursor: pointer; }
+.tabs button[aria-pressed=true] { background: var(--line); border-color: var(--muted); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 18px; }
+.stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+.stat b { display: block; font: 600 20px/1.3 var(--display); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.stat b.big { font-size: 26px; }
+.stat small { color: var(--muted); font-size: 12.5px; }
+.grid { display: grid; grid-template-columns: 2fr 1fr; gap: 18px; }
+@media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+
+/* band marks: a filled circle for the top band, a ring in the band's colour for the rest */
+.mk { display: inline-block; width: 9px; height: 9px; margin-right: 8px; flex: none; }
+.mk.good { border-radius: 50%; background: var(--good); }
+.mk.warn { border-radius: 50%; border: 2px solid var(--good); }
+.mk.serious { border-radius: 50%; border: 2px solid var(--serious-mk); }
+.mk.crit { border-radius: 50%; border: 2px solid var(--crit-mk); }
+.rate { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* day cells, shared by the strip, the legend and the bars */
+.c { background: var(--c0); border: 0; padding: 0; border-radius: 4px; }
+.c.good { background: var(--good); }
+.c.warn { background: var(--warn); }
+.c.serious { background: var(--serious); }
+.c.crit { background: var(--crit); }
+.c.out { background: none; border: 1px dashed var(--none); }
+.c.none { background: var(--none); clip-path: polygon(30% 0, 100% 0, 100% 100%, 0 100%, 0 30%); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; color: var(--muted); font-size: 12.5px; }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.legend .c { width: 14px; height: 12px; border-radius: 3px; }
+
+.chart svg { display: block; width: 100%; height: auto; }
+.chart text { fill: var(--muted); font-size: 11px; }
+.readout { color: var(--muted); min-height: 30px; }
+.readout b { font: 600 22px var(--display); color: var(--text); margin: 0 8px; }
+.band { display: grid; grid-template-columns: auto 1fr auto; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.band:first-of-type { border-top: 0; }
+.band b { font: 600 20px var(--display); }
+.track { grid-column: 2; height: 6px; border-radius: 3px; background: var(--c0); margin: 8px 40px 0 0; overflow: hidden; }
+.track .c { display: block; height: 100%; border-radius: 3px; }
+.track .c.crit { background: var(--crit-mk); }
+
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 760px; }
+th, td { padding: 12px 10px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+th { padding-top: 6px; vertical-align: bottom; }
+th:first-child, td:first-child, th.l, td.l { text-align: left; }
+th button { all: unset; cursor: pointer; }
+th button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+th[aria-sort] button { color: var(--text); }
+#main th, #main td { text-align: left; padding-right: 28px; }
+#main th:last-child, #main td:last-child { width: 100%; padding-right: 0; }
+.strip, .axis { display: flex; gap: 2px; min-width: 330px; }
+.strip .c { flex: 1; height: 24px; cursor: pointer; }
+.strip .c[aria-pressed=true] { outline: 2px solid var(--text); outline-offset: 1px; }
+.axis span { flex: 1; text-align: center; font-size: 10px; font-weight: 400; letter-spacing: 0; }
+tr.dayrow td { padding: 0 0 12px; }
+.daybox { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 32px; background: var(--c0); border-radius: 10px; padding: 12px 16px; white-space: normal; }
+.daybox > strong { font-family: var(--display); }
+.daybox .cap { display: block; }
+.btn { padding: 7px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); cursor: pointer; }
+.daybox .btn { margin-left: auto; }
+.name { color: inherit; text-decoration: none; }
+.name:hover, .name:focus-visible { text-decoration: underline; }
+.scheme { color: var(--muted); font-weight: 400; }
+.tag { font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; border-radius: 99px; margin-left: 8px; border: 1px solid var(--line); background: var(--c0); color: var(--muted); vertical-align: middle; white-space: nowrap; }
+
+.back { display: inline-block; margin-bottom: 22px; color: var(--accent); text-decoration: none; }
+.back:hover { text-decoration: underline; }
+.idhead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px 24px; margin-bottom: 14px; }
+.idhead h1 { margin: 0; }
+.idhead .first { text-align: right; }
+.keyrow { display: flex; flex-wrap: wrap; gap: 10px; }
+.keybox { flex: 1; min-width: 0; background: var(--c0); border-radius: 8px; padding: 10px 14px; font: 12px var(--mono); overflow-wrap: anywhere; }
+.keybox .cap { display: block; font-family: var(--mono); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.tile { display: block; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; color: inherit; text-decoration: none; }
+.tile small { display: block; color: var(--muted); margin-bottom: 4px; }
+.tile.serious, .day.serious { background: var(--tint-serious); }
+.tile.crit, .day.crit { background: var(--tint-crit); }
+.tile[aria-current=page] { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tile[aria-current=page] small { color: var(--text); font-weight: 600; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.cal .dow { text-align: center; color: var(--muted); font-size: 12px; font-weight: 600; padding: 4px 0; }
+.day { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-height: 76px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+.day.out { border-style: dashed; }
+.day small { color: var(--muted); font-size: 11px; }
+.day .track { margin: auto 0 0; height: 5px; }
+@media (max-width: 640px) {
+  main { padding: 20px 16px 40px; } .bar { padding: 12px 16px; } .card { padding: 16px; } h1 { font-size: 26px; }
+  .day { padding: 5px; min-height: 58px; } .day .mk, .day .track { display: none; } .day .rate { font-size: 12px; }
+}
+</style>
+<script>try { document.documentElement.dataset.theme = localStorage.theme || "dark" } catch {}</script>
+</head>
+<body>
+<header><div class="bar">
+  <a class="brand" href="/">
+    <svg width="17" height="20" viewBox="0 0 293.54 348.94" fill="var(--text)" aria-hidden="true"><path d="M90.97,266.49l10.91,3.74L189.44,10.82l-11.06-3.74C162.26,2.05,51.54-28.3,8.63,91.81c-40.94,131.35,76.71,172.43,82.33,174.68ZM145.66,24.12c6.93,1.31,12.1,8.07,9.71,15.09l-31.08,92.65c-21.95,63.4-113.92,26.14-86.85-40.17C64.91,24.4,121.12,19.48,145.66,24.12Z"/><path d="M202.59,83.4l-10.91-3.74L104.12,339.07l11.06,3.74c8.4,2.88,126.84,35.39,169.75-84.73,40.94-131.35-77.14-172.75-82.33-174.68Zm-54.69,242.37c-6.93-1.31-12.1-8.07-9.71-15.09l31.08-92.65c21.95-63.4,113.92-26.14,86.85,40.17-27.47,67.29-83.68,72.22-108.22,67.57Z"/></svg>
+    DEMOS Validator Uptime
+  </a>
+  <dl class="meta" id="meta"></dl>
+  <button class="btn" id="theme" style="display:inline-flex;padding:8px"></button>
+</div></header>
+<main>
+  <div class="card banner" id="notice" hidden></div>
+
+  <div id="report" hidden>
+    <div class="cap">Monthly report</div>
+    <h1 id="title"></h1>
+    <div class="when" id="when"></div>
+    <div class="tabs" id="tabs"></div>
+    <div class="stats" id="stats"></div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="cardhead"><h2>Average inclusion rate per day</h2><span class="note">Active validators · hover or select a day</span></div>
+        <div class="readout" id="readout" aria-live="polite"></div>
+        <div class="chart" id="line" tabindex="0" aria-label="Average inclusion rate per day. Use the left and right arrow keys to read each day."></div>
+      </div>
+      <div class="card">
+        <h2>Where validators ended the month</h2>
+        <p class="note" id="barsNote"></p>
+        <div id="bars" style="margin-top:10px"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Validators</h2>
+      <p class="note" id="rowsNote"></p>
+      <div class="legend" style="margin:10px 0 14px">
+        <span><i class="c good"></i>99% or more</span>
+        <span><i class="c warn"></i>95 to 99%</span>
+        <span><i class="c serious"></i>80 to 95%</span>
+        <span><i class="c crit"></i>Below 80%</span>
+        <span><i class="c out"></i>Not a validator</span>
+      </div>
+      <div class="scroll">
+        <table id="main">
+          <thead><tr>
+            <th>#</th>
+            <th data-k="name"><button>Validator</button></th>
+            <th data-k="incRate"><button>Inclusion</button></th>
+            <th data-k="signRate"><button>Signing</button></th>
+            <th><div class="axis" id="axis"></div></th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="detail" hidden></div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+// Rounded down, so 100% is only shown for a rate that is exactly full; the exact rate goes in the tooltip.
+const pct = x => x === null ? "n/a" : Math.floor(x * 100 + 1e-9) + "%";
+const exact = x => (x * 100).toFixed(2) + "%";
+const fmt = n => n.toLocaleString("en-US");
+const longDate = d => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const dayMonth = d => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+const monthLabel = (m, month = "long") => new Date(m + "-01T00:00:00Z").toLocaleDateString("en-GB", { month, year: "numeric", timeZone: "UTC" });
+const BANDS = [["good", "99% or more", 0.99], ["warn", "95 to 99%", 0.95], ["serious", "80 to 95%", 0.8], ["crit", "Below 80%", -1]];
+const color = r => BANDS.find(b => r >= b[2])[0];
+const rateHtml = (x, title = "") => x === null ? '<span class="rate muted">– n/a</span>'
+  : `<span class="rate" title="${esc(title || exact(x))}"><i class="mk ${color(x)}"></i>${pct(x)}</span>`;
+const nameOf = v => v.url ?? `${v.id.slice(0, 8)}…${v.id.slice(-6)}`;
+const nameHtml = v => { const [, scheme, rest] = nameOf(v).match(/^(\w+:\/\/)?(.*)$/); return `${scheme ? `<span class="scheme">${esc(scheme)}</span>` : ""}${esc(rest)}`; };
+const tags = v => `${v.inactive ? '<span class="tag">Inactive</span>' : ""}${v.staked === false ? '<span class="tag">Not staked</span>' : ""}`;
+const label = v => `<a class="name" href="/validator/${esc(v.id)}?month=${month}" title="${esc(v.id)}">${nameHtml(v)}</a>${tags(v)}`;
+const calOf = m => { const [y, mo] = m.split("-").map(Number); return Array.from({ length: new Date(Date.UTC(y, mo, 0)).getUTCDate() }, (_, i) => `${m}-${String(i + 1).padStart(2, "0")}`); };
+const cellClass = (r, d) => !report.days[d] ? "none" : !r?.days[d] ? "out" : color(r.days[d].included / r.days[d].eligible);
+
+let detailId = null, overview, report, month, sort = { k: "incRate", dir: -1 }, lineDays = [], lineAt = -1, sel = null;
+
+async function api(path) {
+  const res = await fetch(path);
+  if (!res.ok) throw new Error(`the server answered ${res.status}`);
+  return res.json();
+}
+function notice(text) { $("notice").hidden = !text; $("notice").textContent = text ?? ""; }
+
+/** The days of the month that have blocks, and which of the three kinds of month it is. */
+function period(cal) {
+  const withBlocks = cal.filter(d => report.days[d]), first = withBlocks[0], last = withBlocks.at(-1);
+  const kind = withBlocks.length === cal.length ? "Full month" : last === overview.lastDay ? "Month in progress" : "Starts at the first block";
+  return { withBlocks, range: `${Number(first.slice(8))} to ${longDate(last)}`, html: `<span class="pill">${kind}</span><span>${Number(first.slice(8))} to ${longDate(last)}</span>` };
+}
+
+async function load() {
+  try {
+    overview = await api("/api/overview");
+    if (overview.months.length === 0) return notice("No blocks indexed yet. The first sync may still be running; reload in a few minutes.");
+    notice(overview.halted ? `Indexing stopped at block ${fmt(overview.halted.block)}: ${overview.halted.reason}. The report covers the blocks before it.` : null);
+    $("meta").innerHTML = [
+      ["Network", new URL(overview.network).host],
+      ["First block", longDate(overview.firstDay)],
+      ["Last indexed block", `#${fmt(overview.lastBlock)} · ${longDate(overview.lastDay)}`],
+    ].map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("");
+    const route = location.pathname.match(/^\/validator\/(0x[0-9a-f]{64})$/);
+    const asked = new URLSearchParams(location.search).get("month");
+    if (route) return await openValidator(route[1], asked);
+    $("tabs").innerHTML = overview.months.map(m => `<button data-m="${m}">${monthLabel(m, "short")}</button>`).join("");
+    await openMonth(overview.months.includes(asked) ? asked : overview.months.at(-1));
+    $("report").hidden = false;
+  } catch (e) {
+    notice(`Could not load the report: ${e.message}. Reload to try again.`);
+  }
+}
+async function openValidator(id, asked) {
+  const o = overview.validators.find(v => v.id === id);
+  if (!o) return notice("No validator with that public key has been seen on this network.");
+  const months = overview.months.filter(m => o.months[m] != null);
+  month = months.includes(asked) ? asked : months.at(-1) ?? overview.months.at(-1);
+  report = await api("/api/report?month=" + month);
+  detailId = id;
+  document.title = `${nameOf(o)} · DEMOS Validator Uptime`;
+  renderDetail();
+  $("detail").hidden = false;
+}
+async function openMonth(m) {
+  report = await api("/api/report?month=" + m);
+  month = m;
+  sel = null;
+  history.replaceState(null, "", "?month=" + m);
+  render();
+}
+
+function drawLine(cal) {
+  const W = 760, H = 230, L = 44, Rp = 12, T = 10, B = 28;
+  lineDays = cal.map(d => {
+    const xs = report.validators.filter(v => v.days[d] && !v.days[d].inactive).map(v => v.days[d].included / v.days[d].eligible);
+    return { d, v: xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null, n: xs.length };
+  });
+  const vals = lineDays.filter(p => p.v !== null).map(p => p.v);
+  const lo = vals.length ? Math.min(0.95, Math.floor(Math.min(...vals) * 20) / 20) : 0.95;
+  const step = (W - L - Rp) / (cal.length - 1);
+  const x = i => L + i * step, y = v => T + (1 - (v - lo) / (1 - lo)) * (H - T - B);
+  lineDays.forEach((p, i) => { p.x = x(i); p.y = p.v === null ? null : y(p.v); });
+  // one path segment per run of consecutive days with data, so a gap is not bridged
+  let path = "", open = false;
+  for (const p of lineDays) { if (p.v === null) { open = false; continue; } path += `${open ? "L" : "M"}${p.x.toFixed(1)},${p.y.toFixed(1)}`; open = true; }
+  $("line").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Average inclusion rate per day">
+    <rect id="xh" y="${T}" width="${step}" height="${H - T - B}" rx="3" fill="var(--c0)" visibility="hidden"/>
+    ${[1, (1 + lo) / 2, lo].map((v, i) => `<line x1="${L}" x2="${W - Rp}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" ${i < 2 ? 'stroke-dasharray="3 3"' : ""}/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${Number((v * 100).toFixed(1))}%</text>`).join("")}
+    ${lineDays.map((p, i) => i === 0 || (i + 1) % 5 === 0 ? `<text x="${p.x}" y="${H - 8}" text-anchor="middle">${i + 1}</text>` : "").join("")}
+    <path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    ${lineDays.filter(p => p.v !== null).map(p => `<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="var(--accent)"/>`).join("")}
+    <circle id="dot" r="5.5" fill="var(--text)" stroke="var(--card)" stroke-width="2" visibility="hidden"/>
+  </svg>`;
+  lineDays.W = W;
+  lineDays.step = step;
+  setDay(lineDays.findLastIndex(p => p.v !== null));
+}
+function setDay(i) {
+  const p = lineDays[i];
+  if (!p) return;
+  lineAt = i;
+  const xh = $("xh"), dot = $("dot");
+  xh.setAttribute("x", p.x - lineDays.step / 2); xh.setAttribute("visibility", "visible");
+  dot.setAttribute("visibility", p.v === null ? "hidden" : "visible");
+  if (p.v !== null) { dot.setAttribute("cx", p.x); dot.setAttribute("cy", p.y); }
+  $("readout").innerHTML = p.v === null ? `${dayMonth(p.d)} <b>–</b> no blocks`
+    : `${dayMonth(p.d)} <b title="${exact(p.v)}">${pct(p.v)}</b> across ${p.n} validators`;
+}
+function hoverLine(e) {
+  if (!lineDays.length) return;
+  const box = $("line").getBoundingClientRect(), px = (e.clientX - box.left) / box.width * lineDays.W;
+  setDay(lineDays.reduce((best, p, i) => Math.abs(p.x - px) < Math.abs(lineDays[best].x - px) ? i : best, 0));
+}
+
+function drawBars(rows) {
+  const audited = rows.filter(r => !r.inactive);
+  $("barsNote").textContent = "Monthly inclusion rate of the audited validators";
+  $("bars").innerHTML = BANDS.map(b => {
+    const n = audited.filter(r => color(r.incRate) === b[0]).length;
+    return `<div class="band"><i class="mk ${b[0]}"></i><span>${b[1]}</span><b>${n}</b>
+      <span class="track"><i class="c ${b[0]}" style="width:${audited.length ? n / audited.length * 100 : 0}%"></i></span></div>`;
+  }).join("");
+}
+
+function dayBox(r, d) {
+  const x = r.days[d];
+  const body = !report.days[d] ? "<span>No blocks that day</span>" : !x ? "<span>Not a validator that day</span>" : `
+    <span><span class="cap">Inclusion</span>${rateHtml(x.included / x.eligible)}</span>
+    <span><span class="cap">Included / eligible</span><b>${fmt(x.included)} of ${fmt(x.eligible)}</b> blocks</span>
+    <span><span class="cap">Signed / selected</span><b>${fmt(x.signed)} of ${fmt(x.chosen)}</b> <span class="muted">(${pct(x.chosen ? x.signed / x.chosen : null)})</span></span>${x.inactive ? '<span class="muted">Inactive: left out of the daily average</span>' : ""}`;
+  return `<tr class="dayrow"><td colspan="5"><div class="daybox"><strong>${dayMonth(d)}</strong>${body}<button class="btn" data-close>Close</button></div></td></tr>`;
+}
+
+function renderDetail() {
+  const o = overview.validators.find(v => v.id === detailId);
+  if (!o) return;
+  const r = report.validators.find(v => v.id === detailId);
+  const cal = calOf(month), p = period(cal);
+  const months = overview.months.filter(m => o.months[m] != null);
+  const lead = (new Date(month + "-01T00:00:00Z").getUTCDay() + 6) % 7;
+  $("detail").innerHTML = `
+    <a class="back" href="/?month=${month}">&larr; Monthly report for ${monthLabel(month)}</a>
+    <div class="card">
+      <div class="idhead">
+        <h1>${nameHtml(o)}${tags({ ...o, inactive: r?.inactive })}</h1>
+        <div class="first"><div class="cap">First counted at</div>Block #${fmt(o.firstBlock)}${o.url ? "" : '<div class="note">No URL known from /info</div>'}</div>
+      </div>
+      <div class="keyrow">
+        <div class="keybox"><span class="cap">Public key</span>${esc(o.id)}</div>
+        <button class="btn" data-copy="${esc(o.id)}">Copy key</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="cardhead"><h2>Inclusion rate by month</h2><span class="note">Months with data for this validator · select one to open it</span></div>
+      <div class="tiles">${months.map(m => `<a class="tile ${color(o.months[m])}" href="?month=${m}" ${m === month ? 'aria-current="page"' : ""}><small>${monthLabel(m, "short")}</small>${rateHtml(o.months[m])}</a>`).join("")}</div>
+    </div>
+    <h2 class="month">${monthLabel(month)}</h2>
+    <div class="when">${p.html}</div>
+    ${!r ? `<div class="card">Not counted as a validator in ${monthLabel(month)}.</div>` : `
+    <div class="stats">
+      <div class="stat"><span class="cap">Inclusion rate</span><b class="big">${rateHtml(r.inclusionRate)}</b><small>${BANDS.find(b => b[0] === color(r.inclusionRate))[1]}</small></div>
+      <div class="stat"><span class="cap">Blocks included</span><b>${fmt(r.included)} of ${fmt(r.eligible)}</b><small>of eligible blocks</small></div>
+      <div class="stat"><span class="cap">Signing rate</span><b class="big">${r.signingRate === null ? "n/a" : `<span title="${exact(r.signingRate)}">${pct(r.signingRate)}</span>`}</b><small>${r.signingRate === null ? "Never chosen in the period" : "Signed when chosen"}</small></div>
+      <div class="stat"><span class="cap">Blocks signed</span><b>${fmt(r.signed)} of ${fmt(r.chosen)}</b><small>of blocks it was chosen for</small></div>
+    </div>
+    <div class="card">
+      <div class="cardhead"><h2>Inclusion rate per day</h2>
+        <div class="legend">
+          <span><i class="c good"></i>99% or more</span><span><i class="c warn"></i>95 to 99%</span><span><i class="c serious"></i>80 to 95%</span>
+          <span><i class="c crit"></i>Below 80%</span><span><i class="c out"></i>Not a validator</span>
+        </div>
+      </div>
+      <div class="cal">
+        ${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(d => `<div class="dow">${d}</div>`).join("")}
+        ${"<div></div>".repeat(lead)}
+        ${cal.map((d, i) => {
+          const k = cellClass(r, d), x = r.days[d];
+          if (!x || k === "none") return `<div class="day ${k}"><small>${i + 1}</small><small style="margin-top:auto">${k === "none" ? "No blocks" : "Not a validator"}</small></div>`;
+          const rate = x.included / x.eligible;
+          return `<div class="day ${k}" title="${longDate(d)}: included in ${fmt(x.included)} of ${fmt(x.eligible)} blocks (${exact(rate)})"><small>${i + 1}</small>${rateHtml(rate)}<span class="track"><i class="c ${k}" style="width:${rate * 100}%"></i></span></div>`;
+        }).join("")}
+      </div>
+    </div>
+    <div class="card">
+      <div class="cardhead"><h2>Daily breakdown</h2><span class="note">UTC days in ${monthLabel(month)} with blocks</span></div>
+      <div class="scroll"><table>
+        <thead><tr><th>Date</th><th>Inclusion</th><th>Included / eligible</th><th>Signing</th><th>Signed / chosen</th></tr></thead>
+        <tbody>${cal.filter(d => r.days[d]).map(d => { const x = r.days[d]; return `<tr>
+          <td>${dayMonth(d)}</td>
+          <td>${rateHtml(x.included / x.eligible)}</td>
+          <td>${fmt(x.included)} of ${fmt(x.eligible)}</td>
+          <td><b>${pct(x.chosen ? x.signed / x.chosen : null)}</b></td>
+          <td>${fmt(x.signed)} of ${fmt(x.chosen)}</td></tr>`; }).join("")}</tbody>
+      </table></div>
+    </div>`}`;
+}
+function render() {
+  const cal = calOf(month), p = period(cal);
+  const rows = report.validators.map(v => ({ ...v, name: nameOf(v), incRate: v.inclusionRate, signRate: v.signingRate })).sort((a, b) => {
+    const x = a[sort.k] ?? -1, z = b[sort.k] ?? -1;
+    return (x === z ? 0 : x > z ? 1 : -1) * sort.dir;
+  });
+  const audited = rows.filter(r => !r.inactive).length;
+
+  document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === month));
+  document.querySelectorAll("#main th[data-k]").forEach(th => {
+    const on = th.dataset.k === sort.k, text = th.firstChild.textContent.replace(/ [↑↓]$/, "");
+    th.firstChild.textContent = on ? `${text} ${sort.dir > 0 ? "↑" : "↓"}` : text;
+    on ? th.setAttribute("aria-sort", sort.dir > 0 ? "ascending" : "descending") : th.removeAttribute("aria-sort");
+  });
+  $("title").textContent = monthLabel(month);
+  $("when").innerHTML = p.html;
+  $("stats").innerHTML = [
+    ["Period covered", p.range, ""],
+    ["Blocks in period", fmt(p.withBlocks.reduce((s, d) => s + report.days[d], 0)), "big"],
+    ["Validators audited", audited, "big"],
+  ].map(([l, b, c]) => `<div class="stat"><span class="cap">${l}</span><b class="${c}">${b}</b></div>`).join("");
+  $("rowsNote").textContent = `${audited} audited and ${rows.length - audited} inactive · every calendar day of ${monthLabel(month)} · select a day for its exact numbers`;
+  drawLine(cal); drawBars(rows);
+  $("axis").innerHTML = cal.map((_, i) => `<span>${i === 0 || (i + 1) % 5 === 0 ? i + 1 : ""}</span>`).join("");
+
+  $("rows").innerHTML = rows.map((r, i) => `<tr>
+    <td>${i + 1}</td>
+    <td>${label(r)}</td>
+    <td>${rateHtml(r.incRate)}</td>
+    <td>${rateHtml(r.signRate)}</td>
+    <td><div class="strip">${cal.map(d => {
+      const k = cellClass(r, d), x = r.days[d];
+      const what = k === "none" ? "no blocks" : k === "out" ? "not a validator" : `included in ${fmt(x.included)} of ${fmt(x.eligible)} blocks (${exact(x.included / x.eligible)})`;
+      return `<button class="c ${k}" data-v="${r.id}" data-d="${d}" aria-pressed="${sel?.id === r.id && sel.d === d}" title="${longDate(d)}: ${what}" aria-label="${esc(r.name)}, ${longDate(d)}: ${what}"></button>`;
+    }).join("")}</div></td>
+  </tr>${sel?.id === r.id ? dayBox(r, sel.d) : ""}`).join("");
+}
+
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  const sun = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
+  const moon = '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>';
+  $("theme").innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${t === "light" ? moon : sun}</svg>`;
+  $("theme").setAttribute("aria-label", $("theme").title = t === "light" ? "Switch to dark mode" : "Switch to light mode");
+  try { localStorage.theme = t } catch {}
+}
+setTheme(document.documentElement.dataset.theme || "dark");
+$("theme").addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light"));
+$("tabs").addEventListener("click", e => {
+  if (e.target.dataset.m) openMonth(e.target.dataset.m).catch(err => notice(`Could not load that month: ${err.message}.`));
+});
+$("line").addEventListener("mousemove", hoverLine);
+$("line").addEventListener("keydown", e => {
+  const move = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (move) { e.preventDefault(); setDay(lineAt + move); }
+});
+$("rows").addEventListener("click", e => {
+  const { v, d } = e.target.dataset;
+  if (!d && !("close" in e.target.dataset)) return;
+  const back = d ? { id: v, d } : sel;
+  sel = d && !(sel?.id === v && sel.d === d) ? { id: v, d } : null;
+  render();
+  document.querySelector(`#rows button[data-v="${back.id}"][data-d="${back.d}"]`)?.focus();
+});
+$("detail").addEventListener("click", e => {
+  const key = e.target.dataset.copy;
+  if (key) navigator.clipboard.writeText(key).then(() => { e.target.textContent = "Copied"; }, () => { e.target.textContent = "Copy failed"; });
+});
+document.querySelectorAll("#main th[data-k]").forEach(th => th.firstChild.addEventListener("click", () => {
+  sort = { k: th.dataset.k, dir: sort.k === th.dataset.k ? -sort.dir : th.dataset.k === "name" ? 1 : -1 };
+  render();
+}));
+load();
+</script>
+</body>
+</html>

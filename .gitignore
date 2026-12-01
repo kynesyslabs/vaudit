@@ -1,0 +1,7 @@
+node_modules
+*.db
+*.db-wal
+*.db-shm
+.token
+server.log
+sync.log
