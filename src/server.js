@@ -1,6 +1,7 @@
 import http from "node:http"
 import { readFileSync } from "node:fs"
 import { parseArgs } from "node:util"
+import { gzipSync } from "node:zlib"
 import { GRACE_DAYS, flagInactive, getMeta, openDb, sync } from "./indexer.js"
 
 const RPC_URL = process.env.RPC_URL ?? "https://demosnode.discus.sh"
@@ -19,7 +20,7 @@ if (!(SYNC_INTERVAL_HOURS > 0)) {
 }
 
 const db = openDb(DB_PATH)
-const page = readFileSync(new URL("../public/index.html", import.meta.url))
+const page = readFileSync(new URL("../public/index.html", import.meta.url), "utf8")
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const rate = (part, whole) => (whole ? part / whole : null)
@@ -90,18 +91,27 @@ function rates(from, to) {
     }
 }
 
-function json(res, status, body) {
-    res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" })
-    res.end(JSON.stringify(body))
+/** Sends a body, gzipped when the client takes it. Good answers may be reused for a minute; the data changes hourly. */
+function send(req, res, status, type, body) {
+    const gzip = /\bgzip\b/.test(req.headers["accept-encoding"] ?? "")
+    res.writeHead(status, {
+        "content-type": type,
+        "cache-control": status === 200 ? "public, max-age=60" : "no-store",
+        vary: "accept-encoding",
+        ...(gzip ? { "content-encoding": "gzip" } : {}),
+    })
+    res.end(gzip ? gzipSync(body) : body)
 }
 
 http.createServer((req, res) => {
+    const json = (res, status, body) => send(req, res, status, "application/json", JSON.stringify(body))
     try {
         const url = new URL(req.url, "http://localhost")
         if (req.method !== "GET") return json(res, 405, { error: "method not allowed" })
         if (url.pathname === "/" || /^\/validator\/0x[0-9a-f]{64}$/.test(url.pathname)) {
-            res.writeHead(200, { "content-type": "text/html; charset=utf-8" })
-            return res.end(page)
+            // The page carries the overview, so it needs one request less to show.
+            const boot = JSON.stringify(overview()).replace(/</g, "\\u003c")
+            return send(req, res, 200, "text/html; charset=utf-8", page.replace("/*OVERVIEW*/null", () => boot))
         }
         if (!url.pathname.startsWith("/api/")) return json(res, 404, { error: "not found" })
 
