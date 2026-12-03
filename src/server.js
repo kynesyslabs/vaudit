@@ -77,7 +77,7 @@ function report(from, to) {
     }
 }
 
-/** The audited validators of a period, best inclusion rate first, for building an award call. */
+/** The validators included in at least one block of a period, best inclusion rate first, for building an award call. */
 function rates(from, to) {
     const { validators } = report(from, to)
     return {
@@ -85,7 +85,7 @@ function rates(from, to) {
         from,
         to,
         validators: validators
-            .filter(v => !v.inactive)
+            .filter(v => v.included > 0)
             .sort((a, b) => b.inclusionRate - a.inclusionRate)
             .map(v => ({ address: v.id, url: v.url, inclusionRate: v.inclusionRate, signingRate: v.signingRate })),
     }

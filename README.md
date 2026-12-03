@@ -55,8 +55,8 @@ The committee draw in `src/draw.js` is a copy of the node's (`getShard.ts`, `poo
 - `GET /api/report?month=YYYY-MM` or `?from=YYYY-MM-DD&to=YYYY-MM-DD`: totals, rates and daily
   counters per validator for the period.
 - `GET /api/rates?month=YYYY-MM` or `?from=YYYY-MM-DD&to=YYYY-MM-DD`: the data for the node's
-  `awardPoints` call: the `validatorRewards` bucket and, for each validator not inactive at the end
-  of the period, its `address`, `url`, `inclusionRate` and `signingRate`, best inclusion rate
+  `awardPoints` call: the `validatorRewards` bucket and, for each validator included in at least
+  one block of the period, its `address`, `url`, `inclusionRate` and `signingRate`, best inclusion rate
   first. Points are not included; the caller sets them.
 
 ## Limits
